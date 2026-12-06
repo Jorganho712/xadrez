@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Trilha do Xadrez — guia de estudos interativo: táticas, aberturas, finais e estratégia, do iniciante ao mestre.">
+  <meta name="theme-color" content="#0c1a12">
+  <title>Trilha do Xadrez</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f2418'/%3E%3Ctext x='32' y='47' font-size='40' text-anchor='middle' fill='%23d4af61'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/review.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#/"><span class="logo">♞</span><span class="brand-name">Trilha<em>do Xadrez</em></span></a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="#/" data-route="learn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg><span>Aprender</span></a>
+        <a href="#/treino" data-route="practice"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><span>Treinar</span></a>
+        <a href="#/tabuleiro" data-route="analysis"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg><span>Tabuleiro</span></a>
+        <a href="#/caderno" data-route="notebook"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6M9 10.5h4"/></svg><span>Caderno</span></a>
+        <a href="#/guia" data-route="guide"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><circle cx="16" cy="8" r="1.6"/></svg><span>Guia</span></a>
+        <a href="#/perfil" data-route="profile"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg><span>Perfil</span></a>
+        <a href="#/personalizar" data-route="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-1 1.6-2.1-.4-1.2.4-2.4 1.7-2.4H18a3 3 0 0 0 3-3c0-5.6-4-10.5-9-10.5z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg><span>Temas</span></a>
+      </nav>
+      <div class="row" id="topbar-stats"></div>
+    </header>
+    <main id="view" class="view"></main>
+    <footer class="site-foot"><span class="brand-name">Trilha<em>do Xadrez</em></span><span>Seu progresso e seu caderno ficam salvos neste navegador.</span></footer>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toasts"></div>
+
+  <!-- Núcleo -->
+  <script src="js/chess.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/pieces.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/store.js"></script>
+  <!-- Currículo -->
+  <script src="js/curriculum.js"></script>
+  <script src="js/data/iniciante.js"></script>
+  <script src="js/data/intermediario.js"></script>
+  <script src="js/data/avancado.js"></script>
+  <script src="js/data/mestre.js"></script>
+  <script src="js/data/analise.js"></script>
+  <!-- Aplicativo e telas -->
+  <script src="js/app.js"></script>
+  <script src="js/hero-pieces.js"></script>
+  <script src="js/views/learn.js"></script>
+  <script src="js/views/lesson.js"></script>
+  <script src="js/views/practice.js"></script>
+  <script src="js/views/analysis.js"></script>
+  <script src="js/views/notebook.js"></script>
+  <script src="js/views/profile.js"></script>
+  <script src="js/views/settings.js"></script>
+  <script src="js/views/guide.js"></script>
+</body>
+</html>

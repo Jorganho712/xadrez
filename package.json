@@ -1,0 +1,11 @@
+{
+  "name": "trilha-xadrez",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trilha do Xadrez — guia de estudos de xadrez interativo (site estático, sem build).",
+  "type": "commonjs",
+  "scripts": {
+    "validar": "node tools/validar-licoes.js",
+    "servir": "npx --yes http-server . -p 5500 -c-1"
+  }
+}
