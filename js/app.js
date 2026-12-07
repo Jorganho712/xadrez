@@ -11,11 +11,13 @@
     cleanup: null,
 
     start() {
+      if (global.Accounts) Accounts.init(); // escolhe de onde vem o progresso (conta ou convidado) antes de carregar
       Store.load();
       Board.getPrefs = () => Store.get().settings;
       this.applyTheme();
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
       Store.on(() => this.renderTopbar());
+      if (global.Accounts) Accounts.on(() => this.onAccountChange());
       window.addEventListener('hashchange', () => this.route());
       setInterval(() => this.renderTopbar(), 30000);
       const bar = $('.topbar');
@@ -25,6 +27,14 @@
       onScroll();
       this.renderTopbar();
       this.route();
+    },
+
+    /** Entrou, saiu, criou ou excluiu uma conta: recarrega aparência e tela com o progresso certo. */
+    onAccountChange() {
+      this.applyTheme();
+      this.renderTopbar();
+      if (/^#\/licao\//.test(location.hash)) location.hash = '#/'; // sai da lição em andamento
+      else this.route();
     },
 
     applyTheme() {
@@ -45,17 +55,18 @@
     route() {
       const h = location.hash.replace(/^#\/?/, '');
       const [name, ...rest] = h.split('/');
-      const map = { '': 'learn', licao: 'lesson', treino: 'practice', tabuleiro: 'analysis', caderno: 'notebook', perfil: 'profile', personalizar: 'settings', guia: 'guide' };
+      const map = { '': 'learn', licao: 'lesson', treino: 'practice', tabuleiro: 'analysis', caderno: 'notebook', perfil: 'profile', personalizar: 'settings', guia: 'guide', crazy: 'crazy' };
       const viewName = map[name] || 'learn';
       const view = this.views[viewName];
       if (this.cleanup) { try { this.cleanup(); } catch (e) { console.error(e); } this.cleanup = null; }
-      $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === (viewName === 'lesson' ? 'learn' : viewName)));
+      const navFor = { lesson: 'learn', crazy: 'practice' }[viewName] || viewName; // lição fica em Aprender; Crazy fica em Treinar
+      $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === navFor));
       const el = $('#view');
       el.innerHTML = '';
       el.className = 'view';
       void el.offsetWidth;
       window.scrollTo(0, 0);
-      const titles = { learn: 'Aprender', lesson: 'Lição', practice: 'Treinar', analysis: 'Tabuleiro', notebook: 'Caderno', profile: 'Perfil', settings: 'Personalizar', guide: 'Guia de Análise' };
+      const titles = { learn: 'Aprender', lesson: 'Lição', practice: 'Treinar', analysis: 'Tabuleiro', notebook: 'Caderno', profile: 'Perfil', settings: 'Personalizar', guide: 'Guia de Análise', crazy: 'Modo Crazy' };
       document.title = `${titles[viewName]} · Trilha do Xadrez`;
       try {
         const c = view.render(el, rest.map(decodeURIComponent));
@@ -76,7 +87,7 @@
       bar.innerHTML = `
         <span class="stat-chip flame ${streak ? '' : 'off'}" title="Sequência de dias estudando">${icon('flame')}${streak}</span>
         <span class="stat-chip xp" title="Experiência total">${icon('bolt')}${xp}</span>
-        <span class="stat-chip heart" title="Vidas${next}">${icon('heart')}${hearts.infinite ? '∞' : hearts.count}</span>`;
+        <span class="stat-chip heart" title="Vidas${next}">${icon('heart')}${hearts.infinite ? '∞' : hearts.count}</span>${global.AccountsUI ? AccountsUI.chipHTML() : ''}`;
     },
 
     /* ---------- Regras de desbloqueio ---------- */

@@ -27,6 +27,8 @@
             <div><h1 data-a="name" title="Clique para editar" style="cursor:pointer">${esc(p.name)} ${icon('edit', 'muted')}</h1>
             <p class="muted">Estudando desde ${U.fmtDate(p.created)} · ${done} de ${total} lições</p></div></div></div>
 
+        ${window.AccountsUI ? AccountsUI.profileCard() : ''}
+
         <div class="stats-grid">
           ${tile('🔥', Store.streak(), 'dias seguidos')}
           ${tile('🏅', p.bestStreak, 'melhor sequência')}

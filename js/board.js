@@ -268,7 +268,9 @@
     async _attempt(from, to, dragged) {
       const piece = this.game.board[Chess.sqIndex(from)];
       let promotion;
-      if (piece && piece.toLowerCase() === 'p' && (to[1] === '8' || to[1] === '1')) {
+      // Só pergunta a peça quando o motor oferece promoção nesse lance (no Modo Crazy o peão pode chegar lá por outros caminhos)
+      const promotes = !!piece && this.game.moves({ square: from, verbose: true }).some((m) => m.to === to && m.promotion);
+      if (promotes) {
         promotion = await this._askPromotion(to, Chess.colorOf(piece));
         if (!promotion) { this.selected = null; this.render(); return; }
       }

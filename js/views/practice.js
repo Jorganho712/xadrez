@@ -68,9 +68,12 @@
             return `<div class="card feature-card" data-kind="${id}"><div class="em">${k.emoji}</div><h3>${esc(k.name)}${extra}</h3><p>${esc(k.desc)}</p><div class="go">Começar →</div></div>`;
           }).join('')}
           <div class="card feature-card" data-go="#/tabuleiro"><div class="em">🤖</div><h3>Partida livre</h3><p>Jogue contra o computador (4 níveis) no tabuleiro de análise.</p><div class="go">Abrir tabuleiro →</div></div>
+          <div class="card feature-card" data-href="#/crazy"><div class="em">🤪</div><h3>Modo Crazy</h3><p>Escolha como cada peça anda: bispo reto, cavalo-dama, peão louco… todas as peças, todos os movimentos.</p><div class="go">Abrir o Modo Crazy →</div></div>
+          <div class="card feature-card" data-href="#/crazy/bot"><div class="em">🎮</div><h3>Bot teleguiado</h3><p>Você escolhe os próximos lances do bot: na hora, no tabuleiro, ou numa fila planejada.</p><div class="go">Controlar o bot →</div></div>
         </div>`;
       $$('[data-kind]', el).forEach((c) => c.onclick = () => App.go('#/treino/sessao/' + c.dataset.kind));
       $$('[data-go]', el).forEach((c) => c.onclick = () => { App.state.boardTab = 'ia'; App.go(c.dataset.go); });
+      $$('[data-href]', el).forEach((c) => c.onclick = () => App.go(c.dataset.href));
     },
   };
 })();

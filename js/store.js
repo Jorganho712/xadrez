@@ -1,11 +1,14 @@
 /* =====================================================================
    Trilha do Xadrez — Armazenamento local (progresso, caderno, temas)
    Tudo fica no localStorage do navegador. Exportável em JSON.
+   O progresso de "convidado" fica na chave padrão; cada conta (accounts.js)
+   usa a sua própria chave. Store.useKey() troca de uma para outra.
    ===================================================================== */
 (function (global) {
   'use strict';
 
-  const KEY = 'trilha-xadrez:v1';
+  const GUEST_KEY = 'trilha-xadrez:v1';
+  let key = GUEST_KEY; // chave do localStorage em uso (convidado ou conta)
   const HEART_MAX = 5;
   const HEART_MS = 20 * 60 * 1000; // 1 vida a cada 20 minutos
 
@@ -22,6 +25,7 @@
     achievements: {},  // id -> timestamp
     practice: { solved: 0, sessions: 0 },
     analysis: null,    // último estado do tabuleiro de análise
+    crazy: null,       // Modo Crazy e Bot teleguiado: regras, partida e fila de lances (views/crazy.js)
     settings: {
       boardTheme: 'esmeralda', pieceSet: 'geo', coords: true, legalHints: true, lastMove: true,
       animations: true, sound: true, appTheme: 'jade', accent: 'ouro', dailyGoal: 30,
@@ -39,27 +43,57 @@
     return out;
   }
 
+  /** Completa um estado salvo com os valores padrão e aplica as migrações. */
+  function normalize(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    // Migração para o visual 2 (verde e ouro): troca tema, destaque e tabuleiro antigos pelos novos padrões.
+    if (raw.settings && raw.settings.designV !== 2) {
+      Object.assign(raw.settings, { appTheme: 'jade', accent: 'ouro', boardTheme: 'esmeralda', designV: 2 });
+    }
+    return merge(defaults(), raw);
+  }
+
   const listeners = new Set();
   let data;
 
   const Store = {
-    HEART_MAX, HEART_MS,
+    HEART_MAX, HEART_MS, GUEST_KEY,
     load() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-        // Migração para o visual 2 (verde e ouro): troca tema, destaque e tabuleiro antigos pelos novos padrões.
-        if (raw.settings && raw.settings.designV !== 2) {
-          Object.assign(raw.settings, { appTheme: 'jade', accent: 'ouro', boardTheme: 'esmeralda', designV: 2 });
-        }
-        data = merge(defaults(), raw);
-      } catch (e) { data = defaults(); }
+      try { data = normalize(JSON.parse(localStorage.getItem(key) || '{}')); }
+      catch (e) { data = defaults(); }
       return data;
     },
     get() { return data || this.load(); },
     save() {
-      try { localStorage.setItem(KEY, JSON.stringify(data)); }
+      try { localStorage.setItem(key, JSON.stringify(data)); }
       catch (e) { U.toast('Não foi possível salvar (armazenamento cheio?)', 'bad'); }
       listeners.forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
+    },
+
+    /* ---------- Convidado × contas ---------- */
+    /** Chave do localStorage em uso agora. */
+    key() { return key; },
+    /** Escolhe a chave sem carregar nada (usado na inicialização, antes de load()). */
+    setKey(k) { key = k || GUEST_KEY; },
+    /** Troca para outra chave (conta ou convidado), carrega o estado e avisa os ouvintes. */
+    useKey(k) {
+      key = k || GUEST_KEY;
+      this.load();
+      listeners.forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
+      return data;
+    },
+    /** Lê o estado salvo em outra chave sem trocar para ela (null se não existir). */
+    peek(k) {
+      try { const t = localStorage.getItem(k); return t ? normalize(JSON.parse(t)) : null; } catch (e) { return null; }
+    },
+    /** Grava um estado em outra chave. Lança erro se o armazenamento estiver cheio. */
+    poke(k, obj) { localStorage.setItem(k, JSON.stringify(obj)); },
+    drop(k) { localStorage.removeItem(k); },
+    /** Estado novo (padrões) com alguns campos já preenchidos. */
+    fresh(over) { return merge(defaults(), over || {}); },
+    /** Já existe algum progresso, caderno ou treino neste estado? */
+    hasProgress(d = data) {
+      return !!(d && (d.profile.xp > 0 || Object.keys(d.progress).length || d.notebook.length || d.practice.solved));
     },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setting(k, v) { data.settings[k] = v; this.save(); },
@@ -209,7 +243,7 @@
       return n;
     },
     resetProgress() {
-      const keep = { notebook: data.notebook, settings: data.settings };
+      const keep = { notebook: data.notebook, settings: data.settings, crazy: data.crazy };
       data = merge(defaults(), keep);
       this.save();
     },

@@ -6,6 +6,9 @@
   "type": "commonjs",
   "scripts": {
     "validar": "node tools/validar-licoes.js",
+    "testar": "node tools/testar-contas.js && node tools/testar-crazy.js",
+    "testar:contas": "node tools/testar-contas.js",
+    "testar:crazy": "node tools/testar-crazy.js",
     "servir": "npx --yes http-server . -p 5500 -c-1"
   }
 }

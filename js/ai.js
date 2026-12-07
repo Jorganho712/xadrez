@@ -10,6 +10,22 @@
   const MATE = 100000;
   const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
 
+  /* Modo Crazy: com regras personalizadas o valor da peça vem dos seus "jeitos de andar", não da letra. */
+  function powerVal(a) {
+    let v = 0;
+    if (a.diag && a.orth) v += 900; else if (a.diag) v += 330; else if (a.orth) v += 500;
+    if (a.n) v += 320;
+    if (a.k && !(a.diag && a.orth)) v += a.diag || a.orth ? 120 : 280;
+    if (a.p) v += v ? 60 : 100;
+    return v || 40;
+  }
+  let RULES = null; // tabela de regras da busca em andamento (null = xadrez comum)
+  const valOf = (p) => {
+    const t = p.toLowerCase();
+    if (t === 'k') return 0;
+    return RULES ? powerVal(RULES[p]) : VAL[t];
+  };
+
   // Tabelas do ponto de vista das brancas (índice 0 = a8)
   const PST = {
     p: [0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5,
@@ -37,14 +53,15 @@
 
   /** Avaliação estática do ponto de vista de quem joga. */
   function evaluate(g) {
-    const B = g.board;
+    const B = g.board, R = g.rules;
     let s = 0, matW = 0, matB = 0, kW = -1, kB = -1;
     for (let i = 0; i < 64; i++) {
       const p = B[i];
       if (!p) continue;
       const t = p.toLowerCase();
       if (t === 'k') { if (p === 'K') kW = i; else kB = i; continue; }
-      if (p === t) matB += VAL[t]; else matW += VAL[t];
+      const v = R ? powerVal(R[p]) : VAL[t];
+      if (p === t) matB += v; else matW += v;
     }
     const endgame = matW + matB - countPawns(B) <= 2 * 1300;
     for (let i = 0; i < 64; i++) {
@@ -52,8 +69,9 @@
       if (!p) continue;
       let t = p.toLowerCase();
       const tbl = t === 'k' && endgame ? PST.ke : PST[t];
-      if (p !== t) s += VAL[t] + tbl[i];
-      else s -= VAL[t] + tbl[i ^ 56];
+      const v = R && t !== 'k' ? powerVal(R[p]) : VAL[t];
+      if (p !== t) s += v + tbl[i];
+      else s -= v + tbl[i ^ 56];
     }
     // "Mop-up": empurra o rei solitário para a borda
     if (kW >= 0 && kB >= 0) {
@@ -72,7 +90,7 @@
 
   function moveScore(m) {
     let s = 0;
-    if (m.captured) s += 10 * VAL[m.captured.toLowerCase()] - VAL[m.piece.toLowerCase()] + 1000;
+    if (m.captured) s += 10 * valOf(m.captured) - valOf(m.piece) + 1000;
     if (m.promotion) s += 900;
     return s;
   }
@@ -126,9 +144,15 @@
    * Retorna { from, to, promotion, san, score (centipeões, ponto de vista de quem joga), mate, depth }.
    */
   function bestMove(chess, level = 3) {
+    RULES = chess.rules || null;
+    try { return search(chess, level); } finally { RULES = null; }
+  }
+
+  function search(chess, level) {
     // level: 1–4, ou um objeto { depth, time, noise?, exclude?: 'e2e4' } (usado pela revisão de partidas)
     const cfg = typeof level === 'object' ? Object.assign({ depth: 3, time: 1500, noise: 0 }, level) : (LEVELS[level] || LEVELS[3]);
     const g = new Chess(chess.fen());
+    if (chess.rules) { g.rules = chess.rules; g.rulesSpec = chess.rulesSpec; } // Modo Crazy: a busca joga com as mesmas regras
     const ctx = { nodes: 0, deadline: Date.now() + cfg.time, stop: false };
     let moves = order(g._legal());
     if (cfg.exclude) moves = moves.filter((m) => Chess.sqName(m.from) + Chess.sqName(m.to) + (m.promotion || '') !== cfg.exclude);

@@ -698,6 +698,14 @@ button.tag { cursor: pointer; }
   .hero-corner, .hero-scroll { display: none; }
   .hero-thumbs, .thumb-names { gap: 10px; }
 }
+@media (min-width: 761px) and (max-width: 900px) {
+  /* Tablet: compacta a barra para caber a navegação, as estatísticas e o botão da conta */
+  .topbar { gap: 10px; padding: 0 16px; }
+  .nav { gap: 10px; }
+  .nav a { font-size: .8rem; }
+  #topbar-stats { gap: 5px; }
+  .stat-chip { padding: 3px 8px; font-size: .8rem; }
+}
 @media (max-width: 760px) {
   :root { --topbar-h: 62px; }
   .topbar { padding: 0 14px; gap: 8px; }
@@ -734,6 +742,10 @@ button.tag { cursor: pointer; }
   .btn { padding: 10px 16px; }
   .unit-head { padding: 14px 16px; }
   .unit-head .uh-ic { width: 42px; height: 42px; font-size: 1.2rem; }
+}
+@media (max-width: 340px) {
+  /* Celulares bem estreitos: só o logo, para caber as estatísticas e o botão da conta */
+  .brand-name { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ghost-track, .float, .hero-piece .hero-svg, .start-bubble, .node.current::after { animation: none !important; }

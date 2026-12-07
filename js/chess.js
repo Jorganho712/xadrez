@@ -21,9 +21,61 @@
   const opp = (c) => (c === 'w' ? 'b' : 'w');
   const onBoard = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 
+  /* ---------- Regras personalizadas (Modo Crazy) ----------
+     Cada peça pode "andar como" qualquer combinação de padrões:
+       p peão · n cavalo · b bispo · r torre · q dama · k rei
+     rules = { w: { p: ['p'], n: ['n'], b: ['b'], r: ['r'], q: ['q'], k: ['k'] }, b: { ... } }
+     Sem regras (ou com as regras comuns) o motor usa o caminho original, idêntico ao xadrez normal. */
+  const PIECE_TYPES = ['p', 'n', 'b', 'r', 'q', 'k'];
+  const standardSide = () => ({ p: ['p'], n: ['n'], b: ['b'], r: ['r'], q: ['q'], k: ['k'] });
+  const standardRules = () => ({ w: standardSide(), b: standardSide() });
+  /** Completa e limpa uma matriz de regras: todas as peças, só padrões válidos, sem repetição, em ordem fixa. */
+  function cleanRules(spec) {
+    const out = {};
+    for (const col of ['w', 'b']) {
+      const side = spec && spec[col] && typeof spec[col] === 'object' ? spec[col] : {};
+      out[col] = {};
+      for (const t of PIECE_TYPES) {
+        const src = Array.isArray(side[t]) ? side[t] : [t];
+        out[col][t] = PIECE_TYPES.filter((x) => src.includes(x));
+      }
+    }
+    return out;
+  }
+  function isStandardRules(spec) {
+    const c = cleanRules(spec);
+    return ['w', 'b'].every((col) => PIECE_TYPES.every((t) => c[col][t].length === 1 && c[col][t][0] === t));
+  }
+  /** Tabela de habilidades por caractere do tabuleiro ('B', 'n'…), usada na geração de lances e nos ataques. */
+  function rulesTable(clean) {
+    const T = {};
+    for (const col of ['w', 'b']) {
+      for (const t of PIECE_TYPES) {
+        const l = clean[col][t];
+        T[col === 'w' ? t.toUpperCase() : t] = {
+          list: l, p: l.includes('p'), n: l.includes('n'), k: l.includes('k'),
+          diag: l.includes('b') || l.includes('q'), orth: l.includes('r') || l.includes('q'),
+        };
+      }
+    }
+    return T;
+  }
+
   class Chess {
     constructor(fen) {
+      this.rules = null;      // tabela de habilidades (null = xadrez comum)
+      this.rulesSpec = null;  // matriz de regras limpa, ou null
       if (!this.load(fen || START_FEN)) this.load(START_FEN);
+    }
+
+    /** Define as regras personalizadas (Modo Crazy). `null` volta ao xadrez comum.
+     *  `force` mantém o caminho personalizado mesmo com regras comuns (usado nos testes). */
+    setRules(spec, force = false) {
+      if (!spec) { this.rules = null; this.rulesSpec = null; return this; }
+      const clean = cleanRules(spec);
+      this.rulesSpec = clean;
+      this.rules = force || !isStandardRules(clean) ? rulesTable(clean) : null;
+      return this;
     }
 
     /* ---------- Carregar / exportar ---------- */
@@ -127,6 +179,7 @@
 
     /* ---------- Ataques ---------- */
     attacked(i, by) {
+      if (this.rules) return this._attackedX(i, by);
       const B = this.board, r = i >> 3, c = i & 7;
       const at = (rr, cc) => (onBoard(rr, cc) ? B[rr * 8 + cc] : undefined);
       if (by === 'w') { if (at(r + 1, c - 1) === 'P' || at(r + 1, c + 1) === 'P') return true; }
@@ -154,6 +207,37 @@
       return false;
     }
 
+    /** Ataques com regras personalizadas: a mesma ideia, mas quem ataca é decidido pelos "jeitos de andar" de cada peça. */
+    _attackedX(i, by) {
+      const B = this.board, R = this.rules, r = i >> 3, c = i & 7;
+      const at = (rr, cc) => (onBoard(rr, cc) ? B[rr * 8 + cc] : undefined);
+      // padrão de peão: o atacante está uma fileira atrás da casa, na diagonal
+      const pr = by === 'w' ? r + 1 : r - 1;
+      for (const dc of [-1, 1]) {
+        const p = at(pr, c + dc);
+        if (p && colorOf(p) === by && R[p].p) return true;
+      }
+      for (const [dr, dc] of KNIGHT) { const p = at(r + dr, c + dc); if (p && colorOf(p) === by && R[p].n) return true; }
+      for (const [dr, dc] of KING) { const p = at(r + dr, c + dc); if (p && colorOf(p) === by && R[p].k) return true; }
+      for (const [dr, dc] of DIAG) {
+        let rr = r + dr, cc = c + dc;
+        while (onBoard(rr, cc)) {
+          const p = B[rr * 8 + cc];
+          if (p) { if (colorOf(p) === by && R[p].diag) return true; break; }
+          rr += dr; cc += dc;
+        }
+      }
+      for (const [dr, dc] of ORTH) {
+        let rr = r + dr, cc = c + dc;
+        while (onBoard(rr, cc)) {
+          const p = B[rr * 8 + cc];
+          if (p) { if (colorOf(p) === by && R[p].orth) return true; break; }
+          rr += dr; cc += dc;
+        }
+      }
+      return false;
+    }
+
     isAttacked(sq, by) { return this.attacked(sqIndex(sq), by); }
 
     inCheck(color) {
@@ -164,6 +248,7 @@
 
     /* ---------- Geração de lances ---------- */
     _pseudo() {
+      if (this.rules) return this._pseudoX();
       const B = this.board, us = this.turnColor, them = opp(us), out = [];
       const push = (from, to, piece, captured, flags, promotion) =>
         out.push({ from, to, piece, captured: captured || null, flags, promotion: promotion || null });
@@ -237,6 +322,97 @@
       return out;
     }
 
+    /** Lances pseudo-legais com regras personalizadas: cada peça junta (sem repetir) todos os jeitos de andar marcados. */
+    _pseudoX() {
+      const B = this.board, us = this.turnColor, them = opp(us), R = this.rules, out = [];
+      const dir = us === 'w' ? -1 : 1, start = us === 'w' ? 6 : 1, last = us === 'w' ? 0 : 7;
+
+      for (let i = 0; i < 64; i++) {
+        const p = B[i];
+        if (!p || colorOf(p) !== us) continue;
+        const a = R[p], isPawn = p.toLowerCase() === 'p', r = i >> 3, c = i & 7;
+        const seen = new Set();
+        // Só peões de verdade promovem (ao chegar na última fileira por qualquer caminho) e fazem/capturam en passant.
+        const add = (to, captured, flags) => {
+          if (seen.has(to)) return;
+          seen.add(to);
+          if (isPawn && (to >> 3) === last) {
+            for (const pr of ['q', 'r', 'b', 'n']) out.push({ from: i, to, piece: p, captured: captured || null, flags: flags + 'p', promotion: pr });
+          } else out.push({ from: i, to, piece: p, captured: captured || null, flags, promotion: null });
+        };
+
+        if (a.p) { // anda como peão (primeiro, para o duplo passo continuar valendo como tal)
+          const r1 = r + dir;
+          if (r1 >= 0 && r1 <= 7) {
+            const f1 = r1 * 8 + c;
+            if (!B[f1]) {
+              add(f1, null, 'n');
+              if (r === start) {
+                const f2 = (r + 2 * dir) * 8 + c;
+                if (!B[f2]) add(f2, null, isPawn ? 'b' : 'n');
+              }
+            }
+            for (const dc of [-1, 1]) {
+              const cc = c + dc;
+              if (cc < 0 || cc > 7) continue;
+              const to = r1 * 8 + cc, tp = B[to];
+              if (tp && colorOf(tp) === them) add(to, tp, 'c');
+              else if (!tp && isPawn && to === this.ep) {
+                const cp = B[r * 8 + cc];
+                if (cp && cp.toLowerCase() === 'p' && colorOf(cp) === them) add(to, cp, 'e');
+              }
+            }
+          }
+        }
+        const leap = (offsets) => {
+          for (const [dr, dc] of offsets) {
+            const rr = r + dr, cc = c + dc;
+            if (!onBoard(rr, cc)) continue;
+            const to = rr * 8 + cc, tp = B[to];
+            if (!tp) add(to, null, 'n');
+            else if (colorOf(tp) === them) add(to, tp, 'c');
+          }
+        };
+        const slide = (dirs) => {
+          for (const [dr, dc] of dirs) {
+            let rr = r + dr, cc = c + dc;
+            while (onBoard(rr, cc)) {
+              const to = rr * 8 + cc, tp = B[to];
+              if (!tp) add(to, null, 'n');
+              else { if (colorOf(tp) === them) add(to, tp, 'c'); break; }
+              rr += dr; cc += dc;
+            }
+          }
+        };
+        if (a.n) leap(KNIGHT);
+        if (a.k) leap(KING);
+        if (a.diag) slide(DIAG);
+        if (a.orth) slide(ORTH);
+      }
+
+      // Roque: só se o rei ainda andar como rei. Se o rei também alcança essa casa andando "normalmente"
+      // (por exemplo, com poderes de torre), o roque vale no lugar do lance simples: é o mesmo clique.
+      const C = this.castling;
+      const castle = (from, to, piece, flags) => {
+        for (let k = out.length - 1; k >= 0; k--) if (out[k].from === from && out[k].to === to) out.splice(k, 1);
+        out.push({ from, to, piece, captured: null, flags, promotion: null });
+      };
+      if (R[us === 'w' ? 'K' : 'k'].k) {
+        if (us === 'w' && B[60] === 'K') {
+          if (C.K && B[63] === 'R' && !B[61] && !B[62] &&
+            !this.attacked(60, 'b') && !this.attacked(61, 'b') && !this.attacked(62, 'b')) castle(60, 62, 'K', 'k');
+          if (C.Q && B[56] === 'R' && !B[59] && !B[58] && !B[57] &&
+            !this.attacked(60, 'b') && !this.attacked(59, 'b') && !this.attacked(58, 'b')) castle(60, 58, 'K', 'q');
+        } else if (us === 'b' && B[4] === 'k') {
+          if (C.k && B[7] === 'r' && !B[5] && !B[6] &&
+            !this.attacked(4, 'w') && !this.attacked(5, 'w') && !this.attacked(6, 'w')) castle(4, 6, 'k', 'k');
+          if (C.q && B[0] === 'r' && !B[3] && !B[2] && !B[1] &&
+            !this.attacked(4, 'w') && !this.attacked(3, 'w') && !this.attacked(2, 'w')) castle(4, 2, 'k', 'q');
+        }
+      }
+      return out;
+    }
+
     _make(m) {
       const B = this.board, us = this.turnColor;
       this._hist.push({ m, castling: { ...this.castling }, ep: this.ep, half: this.half, full: this.full });
@@ -292,8 +468,13 @@
       if (m.flags === 'q') return 'O-O-O';
       const t = m.piece.toLowerCase();
       if (t === 'p') {
-        return (m.captured ? FILES[m.from & 7] + 'x' : '') + sqName(m.to) +
-          (m.promotion ? '=' + m.promotion.toUpperCase() : '');
+        const promo = m.promotion ? '=' + m.promotion.toUpperCase() : '';
+        // Regras personalizadas: peões podem ir à mesma casa de formas diferentes; nesse caso usa-se a casa de origem.
+        if (this.rules && legal.some((o) => o.piece === m.piece && o.to === m.to && o.from !== m.from &&
+          o.promotion === m.promotion && (!m.captured || (o.from & 7) === (m.from & 7)))) {
+          return sqName(m.from) + (m.captured ? 'x' : '') + sqName(m.to) + promo;
+        }
+        return (m.captured ? FILES[m.from & 7] + 'x' : '') + sqName(m.to) + promo;
       }
       let s = t.toUpperCase();
       const amb = legal.filter((o) => o.piece === m.piece && o.to === m.to && o.from !== m.from);
@@ -389,6 +570,11 @@
     isCheckmate() { return this.inCheck() && this._legal().length === 0; }
     isStalemate() { return !this.inCheck() && this._legal().length === 0; }
     isInsufficientMaterial() {
+      if (this.rules) {
+        // Com regras personalizadas, só há empate por material se restarem apenas os reis e ambos andarem como reis comuns.
+        for (const p of this.board) if (p && p.toLowerCase() !== 'k') return false;
+        return ['K', 'k'].every((ch) => this.rules[ch].list.length === 1 && this.rules[ch].list[0] === 'k');
+      }
       const pcs = [], bishopColors = [];
       for (let i = 0; i < 64; i++) {
         const p = this.board[i];
@@ -521,6 +707,10 @@
   Chess.colorOf = colorOf;
   Chess.isSquare = isSquare;
   Chess.FILES = FILES;
+  Chess.PIECE_TYPES = PIECE_TYPES;
+  Chess.standardRules = standardRules;
+  Chess.cleanRules = cleanRules;
+  Chess.isStandardRules = isStandardRules;
 
   /** FEN rápida a partir de uma sequência de lances. */
   Chess.fenAfter = function (moves, startFen) {

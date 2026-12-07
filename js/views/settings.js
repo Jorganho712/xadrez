@@ -51,7 +51,7 @@
             </div>
 
             <div class="card"><h3>${icon('save')} Seus dados</h3>
-              <p class="muted small">Tudo fica salvo neste navegador (localStorage). Faça backups para não perder seu progresso e seu caderno.</p>
+              <p class="muted small">Tudo fica salvo neste navegador (localStorage), ${window.Accounts && Accounts.current() ? `na conta <b>${esc(Accounts.current().name)}</b>` : 'no modo convidado (crie uma conta no Perfil para separar o seu progresso)'}. Faça backups para não perder seu progresso e seu caderno.</p>
               <div class="row">
                 <button class="btn ghost sm" data-d="backup">${icon('download')}<span>Baixar backup</span></button>
                 <button class="btn ghost sm" data-d="restore">${icon('upload')}<span>Restaurar backup</span></button>
